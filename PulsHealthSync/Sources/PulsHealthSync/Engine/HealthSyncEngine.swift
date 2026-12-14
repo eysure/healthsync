@@ -1387,7 +1387,7 @@ public actor HealthSyncEngine {
         // lookback and high-water marks. Force enabled phases through a complete,
         // point-budgeted pass. Requests remain pending across an already-active
         // phase and start at its next guarded boundary.
-        if repairedWorkoutSamples {
+        if repairedWorkoutSamples || identifier == HealthTypeCatalog.workoutIdentifier {
             var forcedKinds: [WorkoutEnrichmentKind] = []
             if config.includeWorkoutRoutes { forcedKinds.append(.routes) }
             if config.includeWorkoutEnhancedData { forcedKinds.append(.streams) }
