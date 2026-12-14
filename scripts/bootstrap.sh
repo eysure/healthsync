@@ -56,7 +56,7 @@ server_dir=$root/server
 env_file=$server_dir/.env
 env_example=$server_dir/.env.example
 
-ingest_port=8080
+ingest_port=${PULS_INGEST_PORT:-8080}
 default_user_id=5ea4d000-0000-4000-8000-000000000001
 # Stack secrets bootstrap generates. GRAFANA_SMTP_PASSWORD is deliberately not
 # among them: it is a Gmail app password you obtain yourself, and SMTP is off.
@@ -310,13 +310,10 @@ urlencode() {
 # Compose.
 
 compose() {
-  if [[ $opt_build == 1 ]]; then
-    docker compose --project-directory "$server_dir" \
-      -f "$server_dir/docker-compose.yml" -f "$server_dir/compose.build.yml" "$@"
-  else
-    docker compose --project-directory "$server_dir" \
-      -f "$server_dir/docker-compose.yml" "$@"
-  fi
+  local files=(-f "$server_dir/docker-compose.yml")
+  [[ $opt_build == 1 ]] && files+=(-f "$server_dir/compose.build.yml")
+  [[ -f $server_dir/docker-compose.override.yml ]] && files+=(-f "$server_dir/docker-compose.override.yml")
+  docker compose --project-directory "$server_dir" "${files[@]}" "$@"
 }
 
 # Where this host can reach ingest itself. INGEST_BIND_ADDR is the interface

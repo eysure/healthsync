@@ -17,3 +17,4 @@
 // the PulsHealth name — see TRADEMARK.md at the repository root.
 
 DEVELOPMENT_TEAM =
+CODE_SIGN_STYLE = Automatic

@@ -17,7 +17,8 @@ build/
 
 .claude/
 PulsHealth/Config/Local.xcconfig
-PulsHealth/PulsHealth.xcodeproj/
+PulsHealth/PulsHealth.xcodeproj/xcuserdata/
+PulsHealth/PulsHealth.xcodeproj/project.xcworkspace/xcuserdata/
 
 # Local secrets and environment overrides (Next.js reads .env.local).
 .env.local
