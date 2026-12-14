@@ -672,6 +672,9 @@ public actor SyncStateStore {
                 target.aggregateStates[aggregate.id.uuidString] = AggregateSyncState(configID: aggregate.id)
             }
         }
+        if let old = existing?.configuration, config.startDate < old.startDate {
+            Self.reopenHistory(of: &target)
+        }
         let keep = Set(config.aggregates.map { $0.id.uuidString })
         target.aggregateStates = target.aggregateStates.filter { keep.contains($0.key) }
         if config != existing?.configuration {
@@ -1091,6 +1094,20 @@ public actor SyncStateStore {
     ///
     /// The caller must hold the type's claim, for the reason
     /// `HealthSyncEngine.resetType` gives.
+    /// HealthSync fork: an earlier start date must re-read history that every
+    /// anchor and watermark has already moved past, as `resetAll` does.
+    static func reopenHistory(of target: inout SavedDestinationState) {
+        target.typeStates = target.typeStates.mapValues { state in
+            var fresh = TypeSyncState(identifier: state.identifier)
+            fresh.readableSince = state.readableSince
+            return fresh
+        }
+        target.aggregateStates = [:]
+        target.activitySummaryState = ActivitySummaryState()
+        target.workoutRoutesState = WorkoutEnrichmentState()
+        target.workoutStreamsState = WorkoutEnrichmentState()
+    }
+
     public func restartBackfillForWidenedAccess(_ identifier: String, readableSince: Date?) {
         update(identifier) { s in
             s.anchorData = nil
