@@ -211,7 +211,8 @@ final class SubscriptionStore {
         let access = await accessReader()
         let gift = earlyUserGift?.activeRecord(now: now())
         let giftEnd = !access.hasPro ? gift.map { Date(timeIntervalSince1970: $0.expiresAt) } : nil
-        let entitled = access.hasPro || giftEnd != nil
+        // HealthSync fork: the personal build unlocks Pro; injected readers (tests) keep upstream behaviour.
+        let entitled = observesTransactions || access.hasPro || giftEnd != nil
         if generation == refreshGeneration {
             if entitled && !hasPro { message = nil }
             hasPro = entitled

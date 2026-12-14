@@ -1,7 +1,7 @@
 {
   "images" : [
     {
-      "filename" : "PulsHealthIcon-iOS-Default-1024x1024@1x.png",
+      "filename" : "HealthSyncIcon-Default-1024.png",
       "idiom" : "universal",
       "platform" : "ios",
       "size" : "1024x1024"
@@ -13,7 +13,7 @@
           "value" : "dark"
         }
       ],
-      "filename" : "PulsHealthIcon-iOS-Dark-1024x1024@1x.png",
+      "filename" : "HealthSyncIcon-Dark-1024.png",
       "idiom" : "universal",
       "platform" : "ios",
       "size" : "1024x1024"
@@ -25,7 +25,7 @@
           "value" : "tinted"
         }
       ],
-      "filename" : "PulsHealthIcon-iOS-TintedDark-1024x1024@1x.png",
+      "filename" : "HealthSyncIcon-Tinted-1024.png",
       "idiom" : "universal",
       "platform" : "ios",
       "size" : "1024x1024"
