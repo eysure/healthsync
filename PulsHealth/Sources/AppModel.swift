@@ -870,6 +870,7 @@ final class AppModel {
             return false
         }
         let sameDestination = ServerIdentity(configuration: appliedConfig) == destinationIdentity
+        let startMovedEarlier = sameDestination && submitted.startDate < appliedConfig.startDate
         let previousProfile = await engine.store.configuration.userProfilePayload
         guard await engine.configure(submitted, confirmServerIdentity: serverChangeConfirmed, clearAuthToken: clearAuthToken) else {
             lastErrorMessage = "The connection could not be saved. Wait for any sync or connection request to finish, then try again."
@@ -931,6 +932,7 @@ final class AppModel {
         if backfillWillRun, wholeHistory { await engine.expectBackfill() }
         await healthAccess.startObserving()
         await refresh()
+        if startMovedEarlier { Task { await fillWidenedHistory() } }
 
         guard syncNewTypes, configured, config.authToken != nil else { return true }
         // Types enabled but never synced (no anchor) start backfilling right
@@ -1439,6 +1441,25 @@ final class AppModel {
             guard generation == connectionGeneration else { return }
             serverStatsError = error.localizedDescription
         }
+    }
+
+    /// HealthSync fork: after the start date moves earlier, upload only what the
+    /// server lacks for every raw type, then refill the rings and workout extras.
+    func fillWidenedHistory() async {
+        while isUpdatingConnection { try? await Task.sleep(for: .milliseconds(200)) }
+        await engine.eventLog.log(.info, "Start date moved earlier: filling the older history")
+        for identifier in appliedConfig.enabledTypes.sorted() {
+            guard let kind = HealthTypeCatalog.descriptor(for: identifier)?.kind else { continue }
+            if ([.quantity, .category, .workout] as [SampleKind]).contains(kind) {
+                await reconcile(identifier)
+            } else {
+                await resetType(identifier)
+            }
+        }
+        await healthAccess.syncActivitySummary(reason: .backfill)
+        await engine.syncWorkoutRoutes(reason: .manual)
+        await engine.syncWorkoutStreams(reason: .manual)
+        await refresh()
     }
 
     func reconcile(_ identifier: String) async {

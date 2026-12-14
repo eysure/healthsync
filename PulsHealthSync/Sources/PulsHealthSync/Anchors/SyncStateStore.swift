@@ -673,7 +673,7 @@ public actor SyncStateStore {
             }
         }
         if let old = existing?.configuration, config.startDate < old.startDate {
-            Self.reopenHistory(of: &target)
+            Self.reopenRingsAndWorkoutExtras(of: &target)
         }
         let keep = Set(config.aggregates.map { $0.id.uuidString })
         target.aggregateStates = target.aggregateStates.filter { keep.contains($0.key) }
@@ -1094,15 +1094,8 @@ public actor SyncStateStore {
     ///
     /// The caller must hold the type's claim, for the reason
     /// `HealthSyncEngine.resetType` gives.
-    /// HealthSync fork: an earlier start date must re-read history that every
-    /// anchor and watermark has already moved past, as `resetAll` does.
-    static func reopenHistory(of target: inout SavedDestinationState) {
-        target.typeStates = target.typeStates.mapValues { state in
-            var fresh = TypeSyncState(identifier: state.identifier)
-            fresh.readableSince = state.readableSince
-            return fresh
-        }
-        target.aggregateStates = [:]
+    /// HealthSync fork: raw types are refilled by reconciliation (`AppModel.fillWidenedHistory`).
+    static func reopenRingsAndWorkoutExtras(of target: inout SavedDestinationState) {
         target.activitySummaryState = ActivitySummaryState()
         target.workoutRoutesState = WorkoutEnrichmentState()
         target.workoutStreamsState = WorkoutEnrichmentState()
