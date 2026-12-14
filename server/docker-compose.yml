@@ -17,7 +17,7 @@ x-app-logging: &app-logging
 # `pg17` tag moves TimescaleDB minor versions underneath running installs
 # (its internal catalog changed between 2.27 and 2.29), so bumping this is a
 # deliberate step — see server/README.md, "Upgrading the database image".
-x-db-image: &db-image timescale/timescaledb-ha:pg17.11-ts2.29.2
+x-db-image: &db-image timescale/timescaledb-ha:pg17.12-ts2.32.3
 
 # Healthchecks for the app services. ingest, api and mcp are distroless (no
 # shell, no curl), so each binary checks itself: `<binary> healthcheck` GETs
