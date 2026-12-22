@@ -176,6 +176,7 @@ final class AppModel {
     /// Set by `handleIncomingURL`, cleared by the prompt's buttons. A link
     /// fills nothing until the user has answered this (`PairingLinkPromptModifier`).
     private(set) var pairingLinkPrompt: PairingLinkPrompt?
+    var webhookLink: WebhookLink?
     /// A pairing link the user accepted, waiting for Connections → Database to collect
     /// it with `takeConfirmedPairing()` — after the first-run flow, if that is
     /// up (`pairingAwaitsSyncTab`). A hand-off rather than a write into
@@ -1173,6 +1174,10 @@ final class AppModel {
     /// values go nowhere until the user accepts, and then only as far as a scan
     /// would take them: into the server fields, tested, not applied.
     func handleIncomingURL(_ url: URL) {
+        if let link = WebhookLink.parse(url) {
+            if webhookLink == nil { webhookLink = link }
+            return
+        }
         if (url.scheme == "puls" && ["collection", "request"].contains(url.host ?? "")) ||
             (url.scheme == "https" && url.host == PulsHealthDatabase.viewerURL.host && url.path.hasPrefix("/collect/")) {
             do { try openRequestLink(url.absoluteString) }

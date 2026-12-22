@@ -225,6 +225,7 @@ public final class BackgroundSyncScheduler: Sendable {
             }
             await engine.store.persistNow()
             let outcome: WakeRecord.Outcome = accessible ? .completed : .skippedLocked
+            if accessible { await engine.deliverWebhooks(trigger: wake.trigger) }
             // Final arbitration happens after required persistence. Claim and
             // system completion share one locked, non-suspending operation.
             guard completionGate.claim(performing: {
@@ -413,6 +414,7 @@ public final class BackgroundSyncScheduler: Sendable {
                 outcome = .skippedLocked
             }
             await engine.store.persistNow()
+            if outcome == .completed { await engine.deliverWebhooks(trigger: wake.trigger) }
             // Keep final progress, claim, and successful completion in one
             // locked, non-suspending tail after persistence. A lock is still a
             // successful task as far as iOS is concerned (see `handle`).

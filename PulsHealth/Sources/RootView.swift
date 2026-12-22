@@ -87,6 +87,7 @@ struct RootView: View {
             }
             typeActions.destination = nil
         }
+        .sheet(item: $model.webhookLink) { WebhookEditor(draft: WebhookDraft(link: $0)) }
         .sheet(isPresented: $model.showsPro) {
             NavigationStack { ProView(context: model.proContext) }.environment(model)
         }

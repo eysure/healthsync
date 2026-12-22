@@ -130,10 +130,11 @@ public actor HealthSyncEngine {
 
     var lastReadableAccessPolicy: SyncAccessPolicy?
     let accessPolicy: @Sendable () async -> SyncAccessPolicy
+    public let webhooks: WebhookDispatcher?
 
     public init(
         store: SyncStateStore? = nil, eventLog: SyncEventLog? = nil, wakeLog: WakeLog? = nil,
-        recentWindowFirst: Bool = true, readEnd: Date? = nil,
+        recentWindowFirst: Bool = true, readEnd: Date? = nil, webhooks: WebhookDispatcher? = nil,
         accessPolicy: @escaping @Sendable () async -> SyncAccessPolicy = { .unrestricted }
     ) {
         self.store = store ?? SyncStateStore()
@@ -142,6 +143,7 @@ public actor HealthSyncEngine {
         self.recentWindowFirst = recentWindowFirst
         self.accessPolicy = accessPolicy
         self.readEnd = readEnd
+        self.webhooks = webhooks
     }
 
     // MARK: - Wake lifecycle
@@ -172,6 +174,18 @@ public actor HealthSyncEngine {
             await eventLog.log(.info, "Wake [\(context.trigger.rawValue)] \(outcome.rawValue) — \(finished.summary)")
         }
         notifyChanged()
+        if finished != nil, outcome == .completed { await deliverWebhooks(trigger: context.trigger) }
+    }
+
+    func deliverWebhooks(trigger: WakeTrigger) async {
+        guard let webhooks else { return }
+        for result in await webhooks.deliver(trigger: trigger) {
+            if let error = result.error {
+                await eventLog.log(.warn, "Webhook “\(result.rule)” failed, retrying on the next sync: \(error)")
+            } else {
+                await eventLog.log(.info, "Webhook “\(result.rule)” delivered")
+            }
+        }
     }
 
     /// Attribute one uploaded batch to the wake currently in scope, if any. No-op
@@ -180,6 +194,7 @@ public actor HealthSyncEngine {
         guard let wake = WakeScope.current else { return }
         await wakeLog.record(
             wakeID: wake.id, type: type, samples: samples, deletions: deletions, bytes: bytes)
+        await webhooks?.note(type: type, samples: samples, deletions: deletions)
     }
 
     // MARK: - Configuration

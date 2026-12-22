@@ -48,6 +48,9 @@ struct SettingsView: View {
                 } label: {
                     Label("Connection history", systemImage: "clock.arrow.circlepath")
                 }
+                NavigationLink { WebhooksView() } label: {
+                    Label("Webhooks", systemImage: "paperplane")
+                }
             }
 
             Section("Preferences") {

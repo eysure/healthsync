@@ -20,7 +20,8 @@ struct PulsHealthApp: App {
         #else
         subscriptions = SubscriptionStore()
         #endif
-        let engine = HealthSyncEngine(accessPolicy: { await subscriptions.currentPolicy() })
+        let engine = HealthSyncEngine(
+            webhooks: WebhookDispatcher(), accessPolicy: { await subscriptions.currentPolicy() })
         let model = AppModel(engine: engine, subscriptions: subscriptions)
         _model = State(initialValue: model)
         // Must happen before app launch finishes so iOS can deliver
