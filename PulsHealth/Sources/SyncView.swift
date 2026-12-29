@@ -15,6 +15,7 @@ enum SyncRoute: Hashable {
     /// The Raw Samples and Aggregates pickers (each section's Edit).
     case rawSamples
     case aggregates
+    case healthRecords
     case activity
     /// A type's raw sync details.
     case type(String)
@@ -84,6 +85,7 @@ struct SyncView: View {
                     syncNowSection
                 }
                 rawSamplesSection
+                healthRecordsSection
                 aggregatesSection
             }
             linksSection
@@ -362,6 +364,30 @@ struct SyncView: View {
             }
         } header: {
             sectionHeader("Raw Samples", route: .rawSamples)
+        }
+    }
+
+    private var healthRecordsSection: some View {
+        Section {
+            if ClinicalRecords.isEnabled, let report = ClinicalRecords.lastReport {
+                ForEach(report.types) { type in
+                    NavigationLink(value: SyncRoute.healthRecords) {
+                        HStack(spacing: 12) {
+                            TypeIcon(symbol: "cross.case.fill", color: .pink)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(type.name)
+                                Text("\(type.records) records").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            } else {
+                Text(ClinicalRecords.isEnabled ? "Not synced yet." : "Lab results, notes and other records are not sent. Tap Edit to turn them on.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        } header: {
+            sectionHeader("Health Records", route: .healthRecords)
         }
     }
 

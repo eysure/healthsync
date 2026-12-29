@@ -48,9 +48,6 @@ struct SettingsView: View {
                 } label: {
                     Label("Connection history", systemImage: "clock.arrow.circlepath")
                 }
-                NavigationLink { HealthRecordsView() } label: {
-                    Label("Health Records", systemImage: "cross.case")
-                }
                 NavigationLink { WebhooksView() } label: {
                     Label("Webhooks", systemImage: "paperplane")
                 }

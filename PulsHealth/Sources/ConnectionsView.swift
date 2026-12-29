@@ -249,6 +249,7 @@ struct ConnectionRouteView: View {
         case .server(let scan, let choice): ServerSettingsView(scanOnArrival: scan, preferred: choice)
         case .rawSamples: RawSamplesPickerView()
         case .aggregates: AggregatesPickerView(scope: .sync)
+        case .healthRecords: HealthRecordsView()
         case .activity: ActivityView()
         case .type(let id): if let status = model.statuses.first(where: { $0.id == id }) { TypeDetailView(status: status) }
         case .aggregateType(let id): if let descriptor = HealthTypeCatalog.descriptor(for: id) { AggregateTypeView(descriptor: descriptor, scope: .sync) }
