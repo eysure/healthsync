@@ -38,6 +38,7 @@ targets:
       properties:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.background-delivery: true
+        com.apple.developer.healthkit.access: [health-records]
     info:
       path: Info.plist
       properties:
@@ -47,6 +48,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSHealthShareUsageDescription: HealthSync reads your health data to export it, share the data you approve with request organizers, and sync it to the database you choose.
         NSHealthUpdateUsageDescription: HealthSync does not write health data.
+        NSHealthClinicalHealthRecordsShareUsageDescription: HealthSync reads your health records, such as lab results and clinical notes, and copies them to the database you choose.
         # Connections → Database can read the pairing QR code a database's setup
         # prints instead of making the user type a URL, a token and a UUID.
         # Settings also scans request QR codes. No frame is ever stored.

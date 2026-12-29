@@ -321,6 +321,7 @@ func newServer(store ingester, tokens tokenResolver, sharedToken string, allowSh
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/batches", s.auth(s.handleBatch))
+	mux.HandleFunc("POST /v1/clinical-records", s.auth(s.handleClinicalRecords))
 	mux.HandleFunc("GET /v1/stats", s.auth(s.handleStats))
 	mux.HandleFunc("GET /v1/digest", s.auth(s.handleDigest))
 	mux.HandleFunc("GET /v1/uuids", s.auth(s.handleUUIDs))

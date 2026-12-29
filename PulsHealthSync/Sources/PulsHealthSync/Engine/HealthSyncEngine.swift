@@ -712,6 +712,13 @@ public actor HealthSyncEngine {
             await syncWorkoutRoutes(reason: reason)             // phase 5 (routes)
             await syncWorkoutStreams(reason: reason)            // phase 6 (streams)
         }
+        if ClinicalRecords.isEnabled, !Task.isCancelled {
+            do {
+                try await syncClinicalRecords()
+            } catch {
+                await eventLog.log(.warn, "Health records failed, retrying on the next sync: \(error.localizedDescription)")
+            }
+        }
     }
 
     /// Run a full sync of the given types, `maxConcurrentTypes` at a time.

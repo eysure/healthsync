@@ -47,6 +47,8 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>HealthSync uses the camera to scan database pairing and data request QR codes.</string>
+	<key>NSHealthClinicalHealthRecordsShareUsageDescription</key>
+	<string>HealthSync reads your health records, such as lab results and clinical notes, and copies them to the database you choose.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>HealthSync reads your health data to export it, share the data you approve with request organizers, and sync it to the database you choose.</string>
 	<key>NSHealthUpdateUsageDescription</key>
