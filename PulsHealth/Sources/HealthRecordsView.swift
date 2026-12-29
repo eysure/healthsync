@@ -87,6 +87,7 @@ struct HealthRecordsView: View {
                 includesMentalHealth = ClinicalRecords.includesMentalHealthNotes
             }
             report = try await model.syncEverything()
+            await model.engine.startObserving()
         }
     }
 
@@ -94,6 +95,7 @@ struct HealthRecordsView: View {
         run {
             try await model.engine.requestClinicalRecordsAccess()
             report = try await model.engine.syncClinicalRecords()
+            await model.engine.startObserving()
         }
     }
 

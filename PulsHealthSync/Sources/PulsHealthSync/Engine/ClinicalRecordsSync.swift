@@ -79,6 +79,7 @@ public enum ClinicalRecords {
     private static let enabledKey = "clinicalRecords.enabled"
     private static let reportKey = "clinicalRecords.report"
     private static let mentalHealthKey = "clinicalRecords.mentalHealthNotes"
+    private static let needsSyncKey = "clinicalRecords.needsSync"
     static let digestsKey = "clinicalRecords.digests"
 
     static let types: [(name: String, identifier: HKClinicalTypeIdentifier)] = [
@@ -92,6 +93,15 @@ public enum ClinicalRecords {
     public static var isEnabled: Bool {
         get { UserDefaults.standard.bool(forKey: enabledKey) }
         set { UserDefaults.standard.set(newValue, forKey: enabledKey) }
+    }
+
+    static var needsSync: Bool {
+        get { UserDefaults.standard.bool(forKey: needsSyncKey) }
+        set { UserDefaults.standard.set(newValue, forKey: needsSyncKey) }
+    }
+
+    static func isClinical(_ identifier: String) -> Bool {
+        types.contains { $0.identifier.rawValue == identifier }
     }
 
     public static var includesMentalHealthNotes: Bool {
@@ -144,6 +154,17 @@ extension HealthSyncEngine {
         }
         let types = Set<HKObjectType>(ClinicalRecords.types.map { HKClinicalType($0.identifier) })
         try await healthStore.requestAuthorization(toShare: [], read: types)
+    }
+
+    func syncClinicalRecordsIfNeeded() async {
+        guard ClinicalRecords.isEnabled, ClinicalRecords.needsSync, !Task.isCancelled else { return }
+        ClinicalRecords.needsSync = false
+        do {
+            try await syncClinicalRecords()
+        } catch {
+            ClinicalRecords.needsSync = true
+            await eventLog.log(.warn, "Health records failed, retrying on the next sync: \(error.localizedDescription)")
+        }
     }
 
     @discardableResult

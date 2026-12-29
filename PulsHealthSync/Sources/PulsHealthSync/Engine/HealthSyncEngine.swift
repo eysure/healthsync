@@ -712,13 +712,8 @@ public actor HealthSyncEngine {
             await syncWorkoutRoutes(reason: reason)             // phase 5 (routes)
             await syncWorkoutStreams(reason: reason)            // phase 6 (streams)
         }
-        if ClinicalRecords.isEnabled, !Task.isCancelled {
-            do {
-                try await syncClinicalRecords()
-            } catch {
-                await eventLog.log(.warn, "Health records failed, retrying on the next sync: \(error.localizedDescription)")
-            }
-        }
+        ClinicalRecords.needsSync = true
+        await syncClinicalRecordsIfNeeded()
     }
 
     /// Run a full sync of the given types, `maxConcurrentTypes` at a time.
@@ -1514,6 +1509,11 @@ public actor HealthSyncEngine {
                 typeToIdentifier[sampleType] = id
             }
         }
+        if ClinicalRecords.isEnabled, healthStore.supportsHealthRecords() {
+            for type in ClinicalRecords.types {
+                typeToIdentifier[HKClinicalType(type.identifier)] = type.identifier.rawValue
+            }
+        }
         guard !typeToIdentifier.isEmpty else { return }
         let queryDescriptors = typeToIdentifier.keys.map {
             HKQueryDescriptor(sampleType: $0, predicate: nil)
@@ -1645,6 +1645,7 @@ public actor HealthSyncEngine {
         guard let configurationUse = beginConfigurationUse() else { return }
         defer { activeSyncs.remove(configurationUse) }
         let sorted = types.sorted()
+        if sorted.contains(where: ClinicalRecords.isClinical) { ClinicalRecords.needsSync = true }
 
         // A locked device means HealthKit is unreadable: each type would fail
         // with errorDatabaseInaccessible and log a warning, which is where ~260
@@ -1696,6 +1697,7 @@ public actor HealthSyncEngine {
                 }
             }
             await refreshActivitySummaryIfStale()
+            await syncClinicalRecordsIfNeeded()
         }
         // Past the debounce: iOS may suspend the app the moment this returns.
         await store.persistNow()
