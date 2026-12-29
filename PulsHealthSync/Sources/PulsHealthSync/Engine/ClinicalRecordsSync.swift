@@ -7,6 +7,19 @@ struct ClinicalAttachmentPayload: Encodable, Sendable {
     var name: String
     var contentType: String
     var data: Data
+
+    static func readAll(of record: HKClinicalRecord, from healthStore: HKHealthStore) async throws -> [Self] {
+        let store = HKAttachmentStore(healthStore: healthStore)
+        var result: [Self] = []
+        for attachment in try await store.attachments(for: record) {
+            let reader = store.dataReader(for: attachment)
+            result.append(Self(
+                uuid: attachment.identifier, name: attachment.name,
+                contentType: attachment.contentType.preferredMIMEType ?? attachment.contentType.identifier,
+                data: try await reader.data))
+        }
+        return result
+    }
 }
 
 struct ClinicalRecordPayload: Encodable, Sendable {
@@ -142,7 +155,6 @@ extension HealthSyncEngine {
         let destination = "\(apiClient.baseURL.absoluteString)|\(apiClient.userID)"
         var digests = UserDefaults.standard.dictionary(forKey: ClinicalRecords.digestsKey) as? [String: String] ?? [:]
         var report = ClinicalRecordsReport(finishedAt: Date(), types: [], changed: 0, attachments: 0, failedAttachments: 0)
-        let attachmentStore = HKAttachmentStore(healthStore: healthStore)
         let includesMentalHealth = ClinicalRecords.includesMentalHealthNotes
 
         for type in ClinicalRecords.types {
@@ -154,12 +166,7 @@ extension HealthSyncEngine {
                 var payload = ClinicalRecordPayload(record)
                 if type.identifier == .clinicalNoteRecord, includesMentalHealth || !payload.isMentalHealth {
                     do {
-                        for attachment in try await attachmentStore.attachments(for: record) {
-                            payload.attachments.append(.init(
-                                uuid: attachment.identifier, name: attachment.name,
-                                contentType: attachment.contentType.preferredMIMEType ?? attachment.contentType.identifier,
-                                data: try await attachmentStore.dataReader(for: attachment).data))
-                        }
+                        payload.attachments = try await ClinicalAttachmentPayload.readAll(of: record, from: healthStore)
                     } catch {
                         failed += 1
                         await eventLog.log(.warn, "Health records: a note's files could not be read: \(error.localizedDescription)")
