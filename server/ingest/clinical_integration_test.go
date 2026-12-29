@@ -90,6 +90,21 @@ func TestIntegration_ClinicalRecords(t *testing.T) {
 		Scan(&raw); err != nil || string(raw) != string(unreadable.FHIR) {
 		t.Fatalf("raw bytes: %v %v", raw, err)
 	}
+	lab.Attachments = []ClinicalAttachment{{
+		UUID: "C11C0000-0000-4000-8000-0000000000B1", Name: "note", ContentType: "text/html", Data: []byte("<p>one</p>"),
+	}}
+	for _, text := range []string{"<p>one</p>", "<p>one</p>", "<p>two</p>"} {
+		lab.Attachments[0].Data = []byte(text)
+		if code, _ := post(lab); code != 200 {
+			t.Fatalf("attachment upload: %d", code)
+		}
+	}
+	var attachments int
+	var data []byte
+	if err := pool.QueryRow(ctx, `SELECT count(*), max(convert_from(data, 'UTF8'))::bytea FROM clinical_attachments WHERE user_id = $1`, user).
+		Scan(&attachments, &data); err != nil || attachments != 1 || string(data) != "<p>two</p>" {
+		t.Fatalf("attachment: %d %s %v", attachments, data, err)
+	}
 	if code, _ := post(ClinicalRecord{UUID: "nope", Type: lab.Type}); code != 400 {
 		t.Fatalf("bad uuid accepted: %d", code)
 	}

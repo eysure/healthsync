@@ -4,6 +4,7 @@ import PulsHealthSync
 struct HealthRecordsView: View {
     @Environment(AppModel.self) private var model
     @State private var isEnabled = ClinicalRecords.isEnabled
+    @State private var includesMentalHealth = ClinicalRecords.includesMentalHealthNotes
     @State private var report = ClinicalRecords.lastReport
     @State private var isSyncing = false
     @State private var errorMessage: String?
@@ -29,10 +30,23 @@ struct HealthRecordsView: View {
             } footer: {
                 Text("Lab results, notes, conditions, medications and other records from providers such as Kaiser Permanente go to your connected database in full.")
             }
+            if isEnabled {
+                Section {
+                    Toggle("Include Mental Health Notes", isOn: $includesMentalHealth)
+                        .disabled(isSyncing)
+                } footer: {
+                    Text("Off: notes titled as mental health send only their title and date, not their text. Turning this off does not delete text already sent.")
+                }
+            }
             if let report {
                 Section {
                     ForEach(report.types) { type in
                         LabeledContent(type.name, value: type.records.formatted())
+                    }
+                    LabeledContent("Note Files", value: (report.attachments ?? 0).formatted())
+                    if let failed = report.failedAttachments, failed > 0 {
+                        LabeledContent("Notes with unreadable files", value: failed.formatted())
+                            .foregroundStyle(.red)
                     }
                 } header: {
                     Text("Read from Health")
@@ -42,6 +56,10 @@ struct HealthRecordsView: View {
             }
         }
         .navigationTitle("Health Records")
+        .onChange(of: includesMentalHealth) { _, included in
+            ClinicalRecords.includesMentalHealthNotes = included
+            sync()
+        }
         .onChange(of: isEnabled) { _, enabled in
             ClinicalRecords.isEnabled = enabled
             if enabled { requestAccess() }

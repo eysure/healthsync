@@ -2,7 +2,15 @@ import CryptoKit
 import Foundation
 import HealthKit
 
+struct ClinicalAttachmentPayload: Encodable, Sendable {
+    var uuid: UUID
+    var name: String
+    var contentType: String
+    var data: Data
+}
+
 struct ClinicalRecordPayload: Encodable, Sendable {
+    var attachments: [ClinicalAttachmentPayload] = []
     var uuid: UUID
     var type: String
     var displayName: String
@@ -28,6 +36,17 @@ struct ClinicalRecordPayload: Encodable, Sendable {
         sourceURL = resource.sourceURL?.absoluteString
         fhir = resource.data
     }
+
+    var isMentalHealth: Bool {
+        struct Note: Decodable {
+            struct Kind: Decodable { var text: String? }
+            var type: Kind?
+        }
+        let kind = fhir.flatMap { try? JSONDecoder().decode(Note.self, from: $0) }?.type?.text ?? ""
+        return [kind, displayName].contains { title in
+            title.hasPrefix("MH ") || ["mental", "psych", "behavioral"].contains { title.localizedCaseInsensitiveContains($0) }
+        }
+    }
 }
 
 public struct ClinicalRecordsReport: Codable, Sendable, Equatable {
@@ -39,11 +58,14 @@ public struct ClinicalRecordsReport: Codable, Sendable, Equatable {
     public var finishedAt: Date
     public var types: [TypeCount]
     public var changed: Int
+    public var attachments: Int?
+    public var failedAttachments: Int?
 }
 
 public enum ClinicalRecords {
     private static let enabledKey = "clinicalRecords.enabled"
     private static let reportKey = "clinicalRecords.report"
+    private static let mentalHealthKey = "clinicalRecords.mentalHealthNotes"
     static let digestsKey = "clinicalRecords.digests"
 
     static let types: [(name: String, identifier: HKClinicalTypeIdentifier)] = [
@@ -59,6 +81,11 @@ public enum ClinicalRecords {
         set { UserDefaults.standard.set(newValue, forKey: enabledKey) }
     }
 
+    public static var includesMentalHealthNotes: Bool {
+        get { UserDefaults.standard.bool(forKey: mentalHealthKey) }
+        set { UserDefaults.standard.set(newValue, forKey: mentalHealthKey) }
+    }
+
     public internal(set) static var lastReport: ClinicalRecordsReport? {
         get {
             UserDefaults.standard.data(forKey: reportKey)
@@ -71,7 +98,7 @@ public enum ClinicalRecords {
         var result: [[ClinicalRecordPayload]] = []
         var size = 0
         for record in records {
-            let bytes = (record.fhir?.count ?? 0) + 500
+            let bytes = record.attachments.reduce((record.fhir?.count ?? 0) + 500) { $0 + $1.data.count }
             if result.isEmpty || size + bytes > maxBytes {
                 result.append([])
                 size = 0
@@ -88,6 +115,10 @@ public enum ClinicalRecords {
         for record in records.sorted(by: { $0.uuid.uuidString < $1.uuid.uuidString }) {
             hash.update(data: Data(record.uuid.uuidString.utf8))
             hash.update(data: record.fhir ?? Data())
+            for attachment in record.attachments.sorted(by: { $0.uuid.uuidString < $1.uuid.uuidString }) {
+                hash.update(data: Data(attachment.uuid.uuidString.utf8))
+                hash.update(data: attachment.data)
+            }
         }
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
@@ -110,26 +141,48 @@ extension HealthSyncEngine {
         guard let apiClient else { throw TransportError.notConfigured }
         let destination = "\(apiClient.baseURL.absoluteString)|\(apiClient.userID)"
         var digests = UserDefaults.standard.dictionary(forKey: ClinicalRecords.digestsKey) as? [String: String] ?? [:]
-        var report = ClinicalRecordsReport(finishedAt: Date(), types: [], changed: 0)
+        var report = ClinicalRecordsReport(finishedAt: Date(), types: [], changed: 0, attachments: 0, failedAttachments: 0)
+        let attachmentStore = HKAttachmentStore(healthStore: healthStore)
+        let includesMentalHealth = ClinicalRecords.includesMentalHealthNotes
 
         for type in ClinicalRecords.types {
             let query = HKSampleQueryDescriptor(
                 predicates: [.sample(type: HKClinicalType(type.identifier))], sortDescriptors: [])
-            let records = try await query.result(for: healthStore)
-                .compactMap { $0 as? HKClinicalRecord }.map(ClinicalRecordPayload.init)
+            var records: [ClinicalRecordPayload] = []
+            var failed = 0
+            for record in try await query.result(for: healthStore).compactMap({ $0 as? HKClinicalRecord }) {
+                var payload = ClinicalRecordPayload(record)
+                if type.identifier == .clinicalNoteRecord, includesMentalHealth || !payload.isMentalHealth {
+                    do {
+                        for attachment in try await attachmentStore.attachments(for: record) {
+                            payload.attachments.append(.init(
+                                uuid: attachment.identifier, name: attachment.name,
+                                contentType: attachment.contentType.preferredMIMEType ?? attachment.contentType.identifier,
+                                data: try await attachmentStore.dataReader(for: attachment).data))
+                        }
+                    } catch {
+                        failed += 1
+                        await eventLog.log(.warn, "Health records: a note's files could not be read: \(error.localizedDescription)")
+                    }
+                }
+                records.append(payload)
+            }
+            report.attachments = (report.attachments ?? 0) + records.reduce(0) { $0 + $1.attachments.count }
+            report.failedAttachments = (report.failedAttachments ?? 0) + failed
             report.types.append(.init(name: type.name, records: records.count))
             let digest = ClinicalRecords.digest(of: records, destination: destination)
             guard !records.isEmpty, digests[type.identifier.rawValue] != digest else { continue }
             for chunk in ClinicalRecords.chunks(records) {
                 report.changed += try await apiClient.uploadClinicalRecords(chunk)
             }
+            guard failed == 0 else { continue }
             digests[type.identifier.rawValue] = digest
             UserDefaults.standard.set(digests, forKey: ClinicalRecords.digestsKey)
         }
         report.finishedAt = Date()
         ClinicalRecords.lastReport = report
         let total = report.types.reduce(0) { $0 + $1.records }
-        await eventLog.log(.info, "Health records: \(total) read, \(report.changed) new or changed")
+        await eventLog.log(.info, "Health records: \(total) read, \(report.changed) new or changed, \(report.attachments ?? 0) note files")
         return report
     }
 }

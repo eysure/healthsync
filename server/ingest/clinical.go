@@ -14,7 +14,16 @@ import (
 
 const maxClinicalBody = 64 << 20
 
+type ClinicalAttachment struct {
+	UUID        string `json:"uuid"`
+	Name        string `json:"name"`
+	ContentType string `json:"contentType"`
+	Data        []byte `json:"data"`
+}
+
 type ClinicalRecord struct {
+	Attachments []ClinicalAttachment `json:"attachments"`
+
 	UUID         string  `json:"uuid"`
 	Type         string  `json:"type"`
 	DisplayName  string  `json:"displayName"`
@@ -37,6 +46,11 @@ func (r ClinicalRecord) validate() error {
 	}
 	if r.Type == "" {
 		return errors.New("record type is required")
+	}
+	for _, a := range r.Attachments {
+		if !isUUID(a.UUID) || a.Data == nil {
+			return errors.New("attachment needs a UUID and data")
+		}
 	}
 	return nil
 }
@@ -120,6 +134,15 @@ func (s *Store) UpsertClinicalRecords(ctx context.Context, userID string, record
 				changed += tag.RowsAffected()
 				return nil
 			})
+			for _, a := range r.Attachments {
+				batch.Queue(`
+					INSERT INTO clinical_attachments AS c (user_id, record_uuid, uuid, name, content_type, data)
+					VALUES ($1, $2, $3, $4, $5, $6)
+					ON CONFLICT (user_id, record_uuid, uuid) DO UPDATE SET
+						name = EXCLUDED.name, content_type = EXCLUDED.content_type, data = EXCLUDED.data
+					WHERE c.data IS DISTINCT FROM EXCLUDED.data`,
+					userID, r.UUID, a.UUID, a.Name, a.ContentType, a.Data)
+			}
 		}
 		return tx.SendBatch(ctx, batch).Close()
 	})

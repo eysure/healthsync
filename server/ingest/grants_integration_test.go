@@ -39,6 +39,7 @@ var ingestGrants = map[string]string{
 	"ingest_rejections":      "INSERT",
 	"device_tokens":          "INSERT UPDATE SELECT",
 	"clinical_records":       "INSERT UPDATE SELECT",
+	"clinical_attachments":   "INSERT UPDATE SELECT",
 }
 
 // TestIntegration_IngestRoleGrants proves, as the role production connects
