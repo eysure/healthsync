@@ -180,7 +180,8 @@ public enum HealthTypeCatalog {
     /// declaration order. Never depends on the running OS: this is the
     /// published vocabulary.
     public static let definitions: [HealthTypeDescriptor] =
-        quantityDefinitions + categoryDefinitions + specialDefinitions + [
+        quantityDefinitions + extendedQuantityDefinitions + categoryDefinitions + extendedCategoryDefinitions
+        + specialDefinitions + [
             HealthTypeDescriptor(
                 identifier: workoutIdentifier, displayName: "Workouts", kind: .workout,
                 unitString: nil, group: .workouts, estimatedSamplesPerDay: 2,
@@ -282,7 +283,7 @@ public enum HealthTypeCatalog {
     }
 
     private static let byIdentifier: [String: HealthTypeDescriptor] =
-        Dictionary(uniqueKeysWithValues: all.map { ($0.identifier, $0) })
+        Dictionary(all.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
 
     // MARK: - Quantity types
 
