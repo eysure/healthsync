@@ -1344,6 +1344,30 @@ final class AppModel {
         await applyConfiguration(syncNewTypes: true)
     }
 
+    func syncEverything() async throws -> ClinicalRecordsReport {
+        config.enabledTypes = Set(HealthTypeCatalog.all.map(\.identifier))
+        config.includeWorkoutRoutes = true
+        config.includeWorkoutEnhancedData = true
+        guard await applyConfiguration(syncNewTypes: true) else {
+            throw SyncEverythingError(reason: lastErrorMessage)
+        }
+        try await engine.requestClinicalRecordsAccess()
+        ClinicalRecords.isEnabled = true
+        ClinicalRecords.includesMentalHealthNotes = true
+        let report = try await engine.syncClinicalRecords()
+        while !(await engine.resetType(HealthTypeCatalog.activitySummaryIdentifier)) {
+            try await Task.sleep(for: .seconds(1))
+        }
+        await healthAccess.syncActivitySummary(reason: .backfill)
+        await refresh()
+        return report
+    }
+
+    struct SyncEverythingError: LocalizedError {
+        let reason: String?
+        var errorDescription: String? { reason ?? "The sync settings could not be applied. Check the connection and try again." }
+    }
+
     /// Validates a user ID edit: a UUID in any case or nil. Normalized to
     /// lowercase to match `PulsDefaultUser.id`; the server treats the ID
     /// case-insensitively but the stored identity compares lowercased.

@@ -311,7 +311,7 @@ public enum HealthTypeCatalog {
 
     /// Quantity types the running OS exposes.
     public static let quantityTypes: [HealthTypeDescriptor] =
-        quantityDefinitions.filter(\.isAvailableOnThisOS)
+        (quantityDefinitions + extendedQuantityDefinitions).filter(\.isAvailableOnThisOS)
 
     /// Quantity types, OS-gated entries included. A gated entry here must use
     /// a raw identifier string (the SDK constant is unavailable to older
@@ -422,7 +422,7 @@ public enum HealthTypeCatalog {
 
     /// Category types the running OS exposes.
     public static let categoryTypes: [HealthTypeDescriptor] =
-        categoryDefinitions.filter(\.isAvailableOnThisOS)
+        (categoryDefinitions + extendedCategoryDefinitions).filter(\.isAvailableOnThisOS)
 
     /// Category types, OS-gated entries included.
     public static let categoryDefinitions: [HealthTypeDescriptor] = [

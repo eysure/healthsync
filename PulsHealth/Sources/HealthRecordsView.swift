@@ -12,6 +12,18 @@ struct HealthRecordsView: View {
     var body: some View {
         List {
             Section {
+                Button { syncEverything() } label: {
+                    HStack {
+                        Text("Sync Everything")
+                        Spacer()
+                        if isSyncing { ProgressView() }
+                    }
+                }
+                .disabled(isSyncing)
+            } footer: {
+                Text("Turns on every Health data type, all health records including mental health notes, and refills the activity rings from the start date.")
+            }
+            Section {
                 Toggle("Sync Health Records", isOn: $isEnabled)
                     .disabled(isSyncing)
                 if isEnabled {
@@ -57,12 +69,24 @@ struct HealthRecordsView: View {
         }
         .navigationTitle("Health Records")
         .onChange(of: includesMentalHealth) { _, included in
+            guard included != ClinicalRecords.includesMentalHealthNotes else { return }
             ClinicalRecords.includesMentalHealthNotes = included
             sync()
         }
         .onChange(of: isEnabled) { _, enabled in
+            guard enabled != ClinicalRecords.isEnabled else { return }
             ClinicalRecords.isEnabled = enabled
             if enabled { requestAccess() }
+        }
+    }
+
+    private func syncEverything() {
+        run {
+            defer {
+                isEnabled = ClinicalRecords.isEnabled
+                includesMentalHealth = ClinicalRecords.includesMentalHealthNotes
+            }
+            report = try await model.syncEverything()
         }
     }
 
